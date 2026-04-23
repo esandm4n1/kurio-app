@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>くりお - 猫の健康管理</title>
+<meta name="description" content="くりおちゃんの健康を、管理図で見守るアプリ">
+<meta name="theme-color" content="#8B6F47">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-logo">く</div>
+    <div>
+      <div class="brand-name">くりお</div>
+      <div class="brand-sub">Cat Health QC</div>
+    </div>
+  </div>
+  <div class="header-actions">
+    <button class="btn-icon" onclick="kurio.handleLogout()">ログアウト</button>
+  </div>
+</header>
+
+<!-- Auth modal -->
+<div id="auth-modal" class="auth-modal hidden">
+  <div class="auth-panel">
+    <h2>くりおへようこそ</h2>
+    <p>猫の健康を、管理図で見守ろう。</p>
+    <div id="auth-error" class="auth-error"></div>
+    <input type="email" id="auth-email" placeholder="メールアドレス" autocomplete="email">
+    <input type="password" id="auth-pass" placeholder="パスワード" autocomplete="current-password">
+    <button onclick="kurio.handleAuth('signin')">ログイン</button>
+    <div class="auth-switch">
+      アカウントがない？ <a onclick="kurio.handleAuth('signup')">新規登録</a>
+    </div>
+  </div>
+</div>
+
+<main id="app" class="container hidden">
+
+  <!-- Setup (first cat registration) -->
+  <section id="setup-panel" class="setup-panel hidden">
+    <h2>🐈 最初の猫を登録</h2>
+    <label>
+      <span>名前</span>
+      <input type="text" id="setup-name" placeholder="くりお" value="くりお">
+    </label>
+    <label>
+      <span>品種</span>
+      <input type="text" id="setup-breed" placeholder="キジトラ" value="キジトラ">
+    </label>
+    <label>
+      <span>性別</span>
+      <select id="setup-sex">
+        <option value="male" selected>オス</option>
+        <option value="female">メス</option>
+        <option value="unknown">不明</option>
+      </select>
+    </label>
+    <label>
+      <span><input type="checkbox" id="setup-neutered" checked> 去勢／避妊済み</span>
+    </label>
+    <label>
+      <span>誕生日（任意・年齢表示に使用）</span>
+      <input type="date" id="setup-birth" value="2024-08-01">
+    </label>
+    <button class="btn-save" onclick="kurio.handleSetupCat()" style="width:100%; padding:12px; font-size:15px;">登録する</button>
+  </section>
+
+  <!-- Home -->
+  <section id="home-panel" class="hidden">
+
+    <!-- Cat profile -->
+    <div id="cat-hero" class="cat-hero"></div>
+
+    <!-- Alerts -->
+    <div id="alerts" class="alerts"></div>
+
+    <!-- Quick taps: urine/feces -->
+    <div class="quick-taps">
+      <button id="tap-urine" class="tap-btn" onclick="kurio.tapToilet('urine')">
+        <span class="tap-emoji">💦</span>
+        <span>おしっこ</span>
+        <div id="urine-count" class="tap-count">今日 0回</div>
+      </button>
+      <button id="tap-feces" class="tap-btn" onclick="kurio.tapToilet('feces')">
+        <span class="tap-emoji">💩</span>
+        <span>うんち</span>
+        <div id="feces-count" class="tap-count">今日 0回</div>
+      </button>
+    </div>
+
+    <!-- Weight -->
+    <div class="card">
+      <div class="card-title">
+        <span>体重（週1、朝ごはん前）</span>
+      </div>
+      <div class="card-row">
+        <input type="number" id="weight-input" class="input-number" placeholder="4.60" step="0.01" min="0" max="30" inputmode="decimal">
+        <span class="unit">kg</span>
+        <button class="btn-save" onclick="kurio.saveWeight()">記録</button>
+      </div>
+      <div id="weight-summary" class="summary-grid"></div>
+    </div>
+
+    <!-- Meal -->
+    <div class="card">
+      <div class="card-title">
+        <span>今日の食事量（ドライフード）</span>
+      </div>
+      <div class="card-row">
+        <input type="number" id="meal-input" class="input-number" placeholder="70" step="1" min="0" max="500" inputmode="numeric">
+        <span class="unit">g</span>
+        <button class="btn-save" onclick="kurio.saveMeal()">記録</button>
+      </div>
+      <div id="meal-summary" class="summary-grid"></div>
+    </div>
+
+    <!-- Photos -->
+    <div class="card">
+      <div class="card-title">
+        <span>📷 写真日記</span>
+        <label class="btn-save" style="cursor:pointer; padding:6px 10px; font-size:12px;">
+          追加
+          <input type="file" accept="image/*" capture="environment" hidden
+                 onchange="if(this.files[0]) kurio.uploadPhoto(this.files[0])">
+        </label>
+      </div>
+      <div id="photo-grid" class="photo-grid"></div>
+    </div>
+
+  </section>
+</main>
+
+<div id="toast" class="toast"></div>
+
+<!-- Supabase JS SDK -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- Config (anon key 注入) -->
+<script src="config.js"></script>
+<!-- App modules -->
+<script src="alerts.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
