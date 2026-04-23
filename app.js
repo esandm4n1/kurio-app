@@ -9,7 +9,7 @@ const SUPABASE_ANON_KEY = window.__SUPABASE_ANON_KEY__ || '';
 // ↑ anon キーは index.html の <script> ブロックで window.__SUPABASE_ANON_KEY__ に注入する
 //   （ハードコードせず config.js で差し替え可能な構成）
 
-let supabase = null;
+let db = null;
 let currentUser = null;
 let currentCat = null;
 
@@ -19,10 +19,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     alert('Supabase anon key が設定されていません。config.js を確認してください。');
     return;
   }
-  supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
   // セッション復元
-  const { data: { session } } = await supabase.auth.getSession();
+  const { data: { session } } = await db.auth.getSession();
   if (session) {
     currentUser = session.user;
     await loadApp();
@@ -31,7 +31,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // Auth state change
-  supabase.auth.onAuthStateChange((event, session) => {
+  db.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_IN') {
       currentUser = session.user;
       hideAuthModal();
@@ -58,9 +58,9 @@ async function handleAuth(mode){
 
   let result;
   if (mode === 'signup') {
-    result = await supabase.auth.signUp({ email, password: pass });
+    result = await db.auth.signUp({ email, password: pass });
   } else {
-    result = await supabase.auth.signInWithPassword({ email, password: pass });
+    result = await db.auth.signInWithPassword({ email, password: pass });
   }
   if (result.error) {
     errEl.textContent = result.error.message;
@@ -72,7 +72,7 @@ async function handleAuth(mode){
 }
 
 async function handleLogout(){
-  await supabase.auth.signOut();
+  await db.auth.signOut();
 }
 
 // ============================================================
@@ -175,10 +175,10 @@ async function refreshHome(){
 
   // 並列取得
   const [weightR, toiletR, mealR, photoR] = await Promise.all([
-    supabase.from('weight_logs').select('*').eq('cat_id', catId).order('measured_at', { ascending: true }),
-    supabase.from('toilet_logs').select('*').eq('cat_id', catId).order('logged_at',   { ascending: false }).limit(100),
-    supabase.from('meal_logs'  ).select('*').eq('cat_id', catId).order('log_date',    { ascending: false }).limit(60),
-    supabase.from('photos'     ).select('*').eq('cat_id', catId).order('taken_at',    { ascending: false }).limit(9)
+    db.from('weight_logs').select('*').eq('cat_id', catId).order('measured_at', { ascending: true }),
+    db.from('toilet_logs').select('*').eq('cat_id', catId).order('logged_at',   { ascending: false }).limit(100),
+    db.from('meal_logs'  ).select('*').eq('cat_id', catId).order('log_date',    { ascending: false }).limit(60),
+    db.from('photos'     ).select('*').eq('cat_id', catId).order('taken_at',    { ascending: false }).limit(9)
   ]);
 
   const data = {
@@ -299,7 +299,7 @@ async function tapToilet(type){
   btn.classList.add('active');
   setTimeout(() => btn.classList.remove('active'), 300);
 
-  const { error } = await supabase.from('toilet_logs').insert({
+  const { error } = await db.from('toilet_logs').insert({
     cat_id: currentCat.id,
     type,
     logged_at: new Date().toISOString()
@@ -315,7 +315,7 @@ async function saveWeight(){
   const val = parseFloat(input.value);
   if (isNaN(val) || val <= 0 || val > 30) { toast('体重を正しく入力してください'); return; }
 
-  const { error } = await supabase.from('weight_logs').insert({
+  const { error } = await db.from('weight_logs').insert({
     cat_id: currentCat.id,
     weight_kg: val,
     measured_at: new Date().toISOString(),
@@ -345,11 +345,11 @@ async function saveMeal(){
 
   let result;
   if (existing) {
-    result = await supabase.from('meal_logs')
+    result = await db.from('meal_logs')
       .update({ amount_g: val })
       .eq('id', existing.id);
   } else {
-    result = await supabase.from('meal_logs')
+    result = await db.from('meal_logs')
       .insert({ cat_id: currentCat.id, log_date: today, amount_g: val, food_type: 'dry' });
   }
   if (result.error) { toast('保存失敗: ' + result.error.message); return; }
@@ -364,14 +364,14 @@ async function uploadPhoto(file){
   const filename = `${currentCat.id}/${Date.now()}.${ext}`;
 
   // Supabase Storage へアップロード
-  const { error: upErr } = await supabase.storage
+  const { error: upErr } = await db.storage
     .from('kurio-photos')
     .upload(filename, file, { cacheControl: '3600' });
   if (upErr) { toast('アップロード失敗: ' + upErr.message); return; }
 
-  const { data: urlData } = supabase.storage.from('kurio-photos').getPublicUrl(filename);
+  const { data: urlData } = db.storage.from('kurio-photos').getPublicUrl(filename);
 
-  const { error: insErr } = await supabase.from('photos').insert({
+  const { error: insErr } = await db.from('photos').insert({
     cat_id: currentCat.id,
     photo_url: urlData.publicUrl,
     taken_at: new Date().toISOString()
