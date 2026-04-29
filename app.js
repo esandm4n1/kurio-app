@@ -81,7 +81,7 @@ async function handleLogout(){
 async function loadApp(){
   document.getElementById('app').classList.remove('hidden');
   // 自分の猫を取得
-  const { data: cats, error } = await supabase
+  const { data: cats, error } = await db
     .from('cats')
     .select('*')
     .eq('owner_id', currentUser.id)
@@ -117,7 +117,7 @@ async function handleSetupCat(){
 
   if (!name) { toast('名前を入力してください'); return; }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from('cats')
     .insert({
       owner_id: currentUser.id,
@@ -335,7 +335,7 @@ async function saveMeal(){
 
   const today = new Date().toISOString().slice(0,10);
   // 今日のdryレコードが既にあれば更新、なければ新規
-  const { data: existing } = await supabase
+  const { data: existing } = await db
     .from('meal_logs')
     .select('*')
     .eq('cat_id', currentCat.id)
