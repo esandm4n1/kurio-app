@@ -108,13 +108,42 @@
     <!-- Meal -->
     <div class="card">
       <div class="card-title">
-        <span>今日の食事量（ドライフード）</span>
+        <span>🍚 今日の食事量</span>
       </div>
-      <div class="card-row">
-        <input type="number" id="meal-input" class="input-number" placeholder="70" step="1" min="0" max="500" inputmode="numeric">
+
+      <div class="meal-row">
+        <div class="meal-label">
+          <span class="meal-icon">🥣</span>
+          <span class="meal-name">ドライ</span>
+          <span id="today-dry" class="tap-count">今日 0g</span>
+        </div>
+        <input type="number" id="meal-input-dry" class="input-number meal-input" placeholder="70" step="1" min="0" max="500" inputmode="numeric">
         <span class="unit">g</span>
-        <button class="btn-save" onclick="kurio.saveMeal()">記録</button>
+        <button class="btn-save" onclick="kurio.saveMeal('dry')">記録</button>
       </div>
+
+      <div class="meal-row">
+        <div class="meal-label">
+          <span class="meal-icon">🥫</span>
+          <span class="meal-name">ウェット</span>
+          <span id="today-wet" class="tap-count">今日 0g</span>
+        </div>
+        <input type="number" id="meal-input-wet" class="input-number meal-input" placeholder="35" step="1" min="0" max="500" inputmode="numeric">
+        <span class="unit">g</span>
+        <button class="btn-save" onclick="kurio.saveMeal('wet')">記録</button>
+      </div>
+
+      <div class="meal-row">
+        <div class="meal-label">
+          <span class="meal-icon">🍬</span>
+          <span class="meal-name">おやつ</span>
+          <span id="today-treat" class="tap-count">今日 0g</span>
+        </div>
+        <input type="number" id="meal-input-treat" class="input-number meal-input" placeholder="5" step="1" min="0" max="500" inputmode="numeric">
+        <span class="unit">g</span>
+        <button class="btn-save" onclick="kurio.saveMeal('treat')">記録</button>
+      </div>
+
       <div id="meal-summary" class="summary-grid"></div>
     </div>
 

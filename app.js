@@ -188,13 +188,17 @@ async function refreshHome(){
     photos:      photoR.data  || []
   };
 
-  // アラート評価
-  const { results, allAlerts } = window.KurioAlerts.evaluateAll(data);
+  // アラート評価（食事はドライのみで判定。ウェットは水分量で、おやつは日次バラつきが大きいためノイズになる）
+  const dryOnlyData = {
+    ...data,
+    meal_logs: (data.meal_logs || []).filter(l => l.food_type === 'dry')
+  };
+  const { results, allAlerts } = window.KurioAlerts.evaluateAll(dryOnlyData);
 
   renderAlerts(allAlerts);
   renderTapCounts(data.toilet_logs);
   renderWeightSummary(results.weight);
-  renderMealSummary(results.meals);
+  renderMealSummary(results.meals, data.meal_logs);
   renderPhotos(data.photos);
 }
 
@@ -254,25 +258,39 @@ function renderWeightSummary(weightResult){
   `;
 }
 
-function renderMealSummary(mealResult){
+function renderMealSummary(mealResult, allMealLogs){
   const el = document.getElementById('meal-summary');
+  // 今日の各タイプ合計
+  const today = new Date().toISOString().slice(0,10);
+  const todays = (allMealLogs || []).filter(l => l.log_date === today);
+  const sumByType = { dry: 0, wet: 0, treat: 0 };
+  todays.forEach(l => { sumByType[l.food_type] = (sumByType[l.food_type] || 0) + Number(l.amount_g); });
+
+  const dryEl   = document.getElementById('today-dry');
+  const wetEl   = document.getElementById('today-wet');
+  const treatEl = document.getElementById('today-treat');
+  if (dryEl)   dryEl.textContent   = `今日 ${sumByType.dry}g`;
+  if (wetEl)   wetEl.textContent   = `今日 ${sumByType.wet}g`;
+  if (treatEl) treatEl.textContent = `今日 ${sumByType.treat}g`;
+
+  // ドライのアラート判定サマリ
   if (mealResult.state === 'no_data') {
-    el.innerHTML = `<div class="text-sub">まだ食事の記録がありません。</div>`;
+    el.innerHTML = `<div class="text-sub">ドライフードの記録から学習を始めます。</div>`;
     return;
   }
   if (mealResult.state === 'baseline_learning') {
-    el.innerHTML = `<div class="text-sub">${mealResult.message}</div>`;
+    el.innerHTML = `<div class="text-sub">${mealResult.message}（ドライ基準）</div>`;
     return;
   }
   el.innerHTML = `
     <div class="summary-item">
-      <div class="summary-label">今日</div>
-      <div class="summary-value">${mealResult.latest} g</div>
-    </div>
-    <div class="summary-item">
-      <div class="summary-label">平均</div>
+      <div class="summary-label">ドライ平均</div>
       <div class="summary-value">${mealResult.cl.toFixed(0)} g</div>
       <div class="summary-delta">±${mealResult.sd.toFixed(0)}g</div>
+    </div>
+    <div class="summary-item">
+      <div class="summary-label">ドライ今日</div>
+      <div class="summary-value">${mealResult.latest} g</div>
     </div>
   `;
 }
@@ -327,20 +345,22 @@ async function saveWeight(){
   await refreshHome();
 }
 
-async function saveMeal(){
+async function saveMeal(foodType){
   if (!currentCat) return;
-  const input = document.getElementById('meal-input');
+  const inputId = { dry: 'meal-input-dry', wet: 'meal-input-wet', treat: 'meal-input-treat' }[foodType];
+  const input = document.getElementById(inputId);
+  if (!input) { toast('入力欄が見つかりません'); return; }
   const val = parseInt(input.value, 10);
   if (isNaN(val) || val < 0 || val >= 500) { toast('食事量を正しく入力してください'); return; }
 
   const today = new Date().toISOString().slice(0,10);
-  // 今日のdryレコードが既にあれば更新、なければ新規
+  // 今日の同タイプレコードが既にあれば更新、なければ新規
   const { data: existing } = await db
     .from('meal_logs')
     .select('*')
     .eq('cat_id', currentCat.id)
     .eq('log_date', today)
-    .eq('food_type', 'dry')
+    .eq('food_type', foodType)
     .maybeSingle();
 
   let result;
@@ -350,11 +370,12 @@ async function saveMeal(){
       .eq('id', existing.id);
   } else {
     result = await db.from('meal_logs')
-      .insert({ cat_id: currentCat.id, log_date: today, amount_g: val, food_type: 'dry' });
+      .insert({ cat_id: currentCat.id, log_date: today, amount_g: val, food_type: foodType });
   }
   if (result.error) { toast('保存失敗: ' + result.error.message); return; }
   input.value = '';
-  toast(`${val}g を記録しました`);
+  const labelMap = { dry: 'ドライ', wet: 'ウェット', treat: 'おやつ' };
+  toast(`${labelMap[foodType]} ${val}g を記録しました`);
   await refreshHome();
 }
 
